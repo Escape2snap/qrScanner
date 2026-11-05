@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>P</title></head><body>
+<pre id="out">running</pre><video id="v" muted autoplay playsinline style="width:320px"></video>
+<script>
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+(async function(){
+  var log = [], v = document.getElementById("v");
+  function L(s){ log.push(s); document.getElementById("out").textContent = JSON.stringify(log); }
+  L("secureContext=" + window.isSecureContext);
+  L("mediaDevices=" + Boolean(navigator.mediaDevices));
+  L("getUserMedia=" + Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+  try {
+    var devices = await navigator.mediaDevices.enumerateDevices();
+    L("设备数=" + devices.length + " 视频输入=" + devices.filter(function(d){return d.kind==="videoinput"}).length);
+    devices.filter(function(d){return d.kind==="videoinput"}).forEach(function(d){
+      L("  label=" + JSON.stringify(d.label) + " id=" + d.deviceId.slice(0,12));
+    });
+  } catch(e) { L("enumerateDevices 失败: " + e.name + " " + e.message); }
+
+  try {
+    L("调用 getUserMedia…");
+    var t0 = performance.now();
+    var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    L("getUserMedia 成功，耗时 " + Math.round(performance.now()-t0) + "ms");
+    var track = stream.getVideoTracks()[0];
+    L("track.label=" + JSON.stringify(track.label));
+    L("track.readyState=" + track.readyState);
+    var s = track.getSettings ? track.getSettings() : {};
+    L("settings=" + JSON.stringify(s));
+    v.srcObject = stream;
+    L("已设 srcObject，调用 play()…");
+    var t1 = performance.now();
+    await v.play();
+    L("play() 完成，耗时 " + Math.round(performance.now()-t1) + "ms");
+    await wait(1500);
+    L("videoWidth=" + v.videoWidth + " videoHeight=" + v.videoHeight + " readyState=" + v.readyState + " paused=" + v.paused);
+    if (v.videoWidth) {
+      var c = document.createElement("canvas"), cx = c.getContext("2d");
+      c.width = 64; c.height = 48; cx.drawImage(v, 0, 0, 64, 48);
+      var px = cx.getImageData(0,0,64,48).data;
+      var sum = 0; for (var i=0;i<px.length;i+=4) sum += px[i];
+      L("画面平均亮度=" + Math.round(sum/(px.length/4)) + "（全黑=0，全白=255）");
+    }
+  } catch(e) { L("失败: " + e.name + " / " + e.message); }
+  document.title = "DONE";
+})();
+</script></body></html>

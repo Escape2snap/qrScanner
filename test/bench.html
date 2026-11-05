@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<script src="../vendor/zxing-wasm/reader.js"></script>
+<script>
+var Z = window.ZXingWASM;
+Z.prepareZXingModule({overrides:{locateFile:function(p,pre){
+  return p.slice(-5)===".wasm" ? new URL("../vendor/zxing-wasm/zxing_reader.wasm", document.baseURI).href : pre+p;
+}}});
+
+(async function(){
+  var img = new Image();
+  await new Promise(function(res, rej){ img.onload = res; img.onerror = rej; img.src = "multi.png"; });
+  var c = document.createElement("canvas");
+  c.width = img.width; c.height = img.height;
+  var g = c.getContext("2d");
+  g.drawImage(img, 0, 0);
+  var imageData = g.getImageData(0, 0, c.width, c.height);
+
+  var base = { tryHarder: true, tryDenoise: true, maxNumberOfSymbols: 1 };
+  var cases = [
+    ["A 全部码制 · 单码 1（当前默认）", {}],
+    ["B 全部码制 · 多码 8", { maxNumberOfSymbols: 8 }],
+    ["C 仅二维码 · 多码 8", { formats: ["QRCode"], maxNumberOfSymbols: 8 }],
+    ["D 仅矩阵码 · 多码 8", { formats: ["AllMatrix"], maxNumberOfSymbols: 8 }],
+    ["E 全部 · 8 · tryHarder 关", { maxNumberOfSymbols: 8, tryHarder: false }],
+    ["F 全部 · 8 · tryRotate 关", { maxNumberOfSymbols: 8, tryRotate: false }],
+    ["G 全部 · 8 · tryInvert 关", { maxNumberOfSymbols: 8, tryInvert: false }],
+    ["H 全部 · 8 · 去噪关", { maxNumberOfSymbols: 8, tryDenoise: false }]
+  ];
+
+  await Z.readBarcodes(imageData, base);   /* 热身，排除 wasm 初始化 */
+
+  var out = [];
+  for (var i = 0; i < cases.length; i++) {
+    var opts = Object.assign({}, base, cases[i][1]);
+    var runs = [], found = 0;
+    for (var k = 0; k < 3; k++) {
+      var t0 = performance.now();
+      var r = await Z.readBarcodes(imageData, opts);
+      runs.push(performance.now() - t0);
+      found = r.length;
+    }
+    out.push({ name: cases[i][0], found: found, ms: Math.round(Math.min.apply(null, runs)) });
+  }
+  var s = JSON.stringify(out);
+  document.getElementById("out").textContent = s;
+  fetch("/__result", { method: "POST", body: s });
+})();
+</script></body></html>

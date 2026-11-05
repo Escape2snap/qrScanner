@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>P</title></head><body>
+<pre id="out">running</pre>
+<iframe id="f" width="1200" height="900" allow="camera; microphone" style="border:0"></iframe>
+<script>
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function report(o){
+  document.getElementById("out").textContent = JSON.stringify(o);
+  try { await fetch("/__result", { method: "POST", body: JSON.stringify(o) }); } catch(e) {}
+}
+var f=document.getElementById("f");
+f.onload=async function(){
+  var d=f.contentDocument, o={};
+  var $=function(id){return d.getElementById(id)};
+  await wait(1500);
+  o["引擎已加载"] = !/未加载/.test($("note").textContent);
+  o["码制预设数"] = $("filter").querySelectorAll("option").length;
+
+  $("toggle").click();
+  await wait(9000);
+
+  o["摄像头状态"] = $("cam-state").textContent;
+  o["取景器live"] = $("viewfinder").classList.contains("live");
+  o["扫描结果"] = $("result").textContent;
+  o["结果码制"] = $("result-meta").textContent;
+  o["统计"] = $("stat").textContent;
+  o["历史条数"] = d.querySelectorAll(".history-item").length;
+  o["复制可用"] = !$("copy").disabled;
+  o["打开链接可用"] = !$("open").disabled;
+  o["标签"] = Array.prototype.map.call(d.querySelectorAll(".result-tags .tag"), function(t){return t.textContent}).join(" | ");
+  o["摄像头下拉项"] = $("device").querySelectorAll("option").length;
+
+  $("toggle").click();
+  await wait(700);
+  o["停止后状态"] = $("cam-state").textContent;
+  o["停止后live"] = $("viewfinder").classList.contains("live");
+  await report(o);
+};
+f.src = "../index.html";
+</script></body></html>

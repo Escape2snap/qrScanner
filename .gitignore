@@ -1,0 +1,22 @@
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 部署打包产物
+*.tar.gz
+.stage/
+
+# 部署配置 —— 服务器地址、站点目录、属主属于个人环境，不进仓库
+# 模板见 deploy.conf.example
+deploy.conf
+
+# ICP 备案号 —— 只在服务器上存在，绝不入库
+deploy/footer.html
+
+# 注意：vendor/ 必须入库 —— 本项目没有构建步骤，
+# zxing-wasm 与字体都是随源码分发的依赖。

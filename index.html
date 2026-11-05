@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>扫码工坊 · 二维码与条码扫描</title>
+<meta name="description" content="纯前端扫码器，基于 ZXing-C++ WebAssembly，画面不出浏览器，无后端。" />
+<link rel="stylesheet" href="assets/style.css" />
+<script>
+  (function () {
+    try {
+      var s = localStorage.getItem("qr-theme");
+      var dark = s ? s === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      if (dark) document.documentElement.classList.add("dark");
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body>
+<div class="page">
+
+  <header class="navbar card-base">
+    <a class="brand btn-plain scale-animation" href="./">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="3" y="5" width="2" height="14" rx="1"/>
+        <rect x="6.5" y="5" width="1" height="14" rx="0.5"/>
+        <rect x="9" y="5" width="2.5" height="14" rx="1"/>
+        <rect x="13" y="5" width="1" height="14" rx="0.5"/>
+        <rect x="15.5" y="5" width="2" height="14" rx="1"/>
+        <rect x="19" y="5" width="1.5" height="14" rx="0.75"/>
+      </svg><span>扫码工坊</span>
+    </a>
+    <div class="navbar-right">
+      <span class="badge">ZXing-C++ WASM</span>
+      <button class="btn-plain scale-animation icon-btn" id="theme-switch" aria-label="切换深浅色">
+        <span class="icon-sun" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M17 12a5 5 0 1 1-10 0a5 5 0 0 1 10 0Z"/>
+            <path stroke-linecap="round" d="M12 2c-.377.333-.905 1.2 0 2m0 16c.377.333.906 1.2 0 2m7.5-17.497c-.532-.033-1.575.22-1.496 1.495M5.496 17.5c.033.532-.22 1.575-1.496 1.496M5.003 4.5c-.033.532.22 1.576 1.497 1.497M18 17.503c.532-.032 1.575.208 1.496 1.414M22 12c-.333-.377-1.2-.905-2 0m-16-.5c-.333.377-1.2.906-2 0"/>
+          </g></svg>
+        </span>
+        <span class="icon-moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.5 14.469A8.107 8.107 0 0 1 9.531 3.5A9.12 9.12 0 1 0 20.5 14.469m1-2.469A9.5 9.5 0 0 0 12 2.5"/></svg>
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+
+      <section class="card-base panel">
+        <div class="panel-head"><h2>摄像头</h2><span class="hint" id="cam-state">未启动</span></div>
+        <button class="btn-regular" id="toggle" style="width:100%">开始扫描</button>
+        <div class="field" style="margin-top:.85rem">
+          <label for="device">设备</label>
+          <select id="device"></select>
+        </div>
+        <label class="check"><input type="checkbox" id="torch" disabled /> 手电筒</label>
+      </section>
+
+      <section class="card-base panel">
+        <div class="panel-head"><h2>码制</h2></div>
+        <select id="filter"></select>
+        <p class="desc" id="filter-desc"></p>
+      </section>
+
+      <section class="card-base panel">
+        <div class="panel-head"><h2>扫描</h2></div>
+        <label class="check"><input type="checkbox" id="continuous" checked /> 连续扫描</label>
+        <label class="check"><input type="checkbox" id="multi" /> 一次识别多个</label>
+        <label class="check"><input type="checkbox" id="beep" checked /> 命中时提示音</label>
+      </section>
+
+    </aside>
+
+    <main class="content">
+      <section class="card-base panel scan-panel">
+        <div class="panel-head"><h2>取景</h2><span class="hint" id="stat"></span></div>
+        <div class="viewfinder" id="viewfinder">
+          <video id="video" playsinline muted autoplay></video>
+          <div class="reticle"><i></i><b></b></div>
+          <div class="viewfinder-note" id="note">点「开始扫描」并允许摄像头权限</div>
+        </div>
+      </section>
+
+      <section class="card-base panel">
+        <div class="panel-head"><h2>结果</h2><span class="hint" id="result-meta"></span></div>
+        <div class="result-value" id="result">尚未扫到内容</div>
+        <div class="result-tags" id="result-tags"></div>
+        <div class="actions">
+          <button class="btn-regular" id="copy" disabled>复制内容</button>
+          <button class="btn-plain scale-animation" id="open" disabled>打开链接</button>
+          <button class="btn-plain scale-animation" id="clear">清空历史</button>
+        </div>
+        <div class="history" id="history"></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">
+    基于 <code>ZXing-C++ WebAssembly</code><!--ICP-->
+  </footer>
+</div>
+
+<script src="vendor/zxing-wasm/reader.js"></script>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
