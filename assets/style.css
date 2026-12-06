@@ -221,10 +221,9 @@
 .result-readout {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
+  align-items: baseline;
   gap: var(--esc-sp-3);
 }
-.result-readout .esc-readout__label { padding-block-start: 0.45em; }
 .result-readout .esc-readout__value {
   width: 100%;
   max-height: 10rem;
@@ -298,8 +297,7 @@
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 40rem) {
-  .result-readout { grid-template-columns: minmax(0, 1fr); gap: var(--esc-sp-1); }
-  .result-readout .esc-readout__label { padding-block-start: 0; }
+  .result-readout { grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--esc-sp-1); }
   .result-foot { justify-content: flex-start; }
   .statusbar-optional { display: none; }
 }
