@@ -5,7 +5,11 @@
 
 生成端在隔壁 `~/qrGenerator`（用的是同一个库的 writer 子包）。
 
-视觉风格与生成端一致：Fuwari 主题、hue 315、1rem 圆角、Roboto + JetBrains Mono。
+视觉使用 **[Esc UI](https://github.com/Escape2snap/e5c4p3Template)**：整套界面的颜色由单一
+`--esc-hue` 驱动（默认 325），浅色 / 深色 / 跟随系统三态，自托管 Roboto + JetBrains Mono。
+Esc UI 的构建产物收在 `vendor/esc/`，页面只保留扫码器专属样式。页面尺寸遵循上游
+[`docs/sizing.md`](https://github.com/Escape2snap/e5c4p3Template/blob/main/docs/sizing.md)：
+参数列 21rem、结果区随视口、状态栏单行、版权 / ICP 放页脚。
 
 ## 快速开始
 
@@ -27,19 +31,25 @@ python3 -m http.server 8770
 qrScanner/
 ├── index.html
 ├── assets/
-│   ├── style.css                        Fuwari 设计令牌 + 组件（与生成端共用一套）
+│   ├── favicon.svg                      站点图标（QR 方阵）
+│   ├── style.css                        扫码器专属样式（取景器 / 结果区，基于 Esc UI token）
 │   ├── app.js                           装配层：取元素、绑事件、驱动扫描循环
 │   └── js/
 │       ├── formats.js                   码制过滤预设（纯数据）
 │       ├── engine.js                    ZXing 读取封装
 │       ├── camera.js                    摄像头取流、抓帧、手电筒
 │       └── view.js                      界面渲染
-├── vendor/zxing-wasm/
-│   ├── reader.js            (36 KB)     IIFE 构建，暴露 window.ZXingWASM
-│   └── zxing_reader.wasm  (944 KB)     ZXing-C++ 编译产物
+├── vendor/
+│   ├── esc/                             Esc UI 1.0（CSS / 行为 / 图标 / 字体，MIT）
+│   └── zxing-wasm/
+│       ├── reader.js        (36 KB)     IIFE 构建，暴露 window.ZXingWASM
+│       └── zxing_reader.wasm (944 KB)  ZXing-C++ 编译产物
 ├── deploy.sh                            打包 + 上传
 └── test/camera-test.html                端到端测试（假摄像头喂真二维码）
 ```
+
+Esc UI 的代码是 MIT，字体 Roboto / JetBrains Mono 为 SIL OFL 1.1；许可文本随
+`vendor/esc/LICENSE` 与 `vendor/esc/fonts/` 一起分发。
 
 ## 扫描循环是怎么跑的
 
@@ -89,6 +99,7 @@ qrScanner/
 ## 功能
 
 - 摄像头启停、设备切换（前置自动镜像）
+- 窄屏（64rem 及以下）开始扫描后自动把取景器滚进视野
 - 手电筒（仅部分 Android Chrome 有 `torch` 能力，不支持时开关自动禁用）
 - 码制过滤：全部 / 仅二维码 / 矩阵码 / 一维码 / 零售 / 工业
 - 连续扫描（扫到就停 vs 一直扫）
@@ -136,6 +147,28 @@ Chrome 的 `--use-file-for-fake-video-capture` 可以喂一段 Y4M 作为摄像�
   `enumerateDevices()` 会永远挂住，页面停在"启动中"。要用真实时间 + 结果回传。
 - **二维码要用整数倍缩放**：1 像素 1 模块地生成，再按 8 倍放大，模块边界才对得齐。
   非整数倍会把模块宽度弄得忽宽忽窄，解码率明显下降。
+
+## 界面与主题
+
+页面骨架按 Esc UI 的工具页约定：**左参数（21rem）/ 右取景 pane / 结果与历史 / 底部单行
+状态栏 + 页脚**，窄屏 64rem 断点自动竖排。尺寸不逐页覆盖——`.esc-split` 用默认的
+`--esc-controls-w`，取景 pane 用 `.esc-pane--fill` 的 `--esc-workspace-h`；版权、备案和
+“无后端”这类说明只出现在 `.esc-footer`，状态栏只放状态事实。
+
+顶栏的调色盘只改一个变量 `--esc-hue`，亮暗三态（浅色 / 深色 / 跟随系统）在同一个弹层里；
+偏好写进 `esc:hue` / `esc:theme`，同一 origin 下的其他 Esc UI 工具会共享。第一次加载时会把
+旧版的 `qr-theme` 迁移过来。
+
+调试或分享某个配色可以直接带 URL 参数（不会写回本地存储）：
+
+```text
+?theme=dark&hue=180&density=compact&motion=none
+```
+
+`vendor/esc/` 是上游 `dist/` 的原样拷贝（当前快照 `b022457`，2026-12-06；用 `esc.css`
+而不是 `esc.min.css`：后者的压缩器会把 `:where()` 前的后代空格吃掉），没有构建步骤。
+升级 Esc UI 时替换这个目录即可，项目自己的样式全部收在 `assets/style.css`，不需要改
+`.esc-*` 组件。
 
 ## 部署
 

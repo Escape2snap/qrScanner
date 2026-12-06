@@ -19,4 +19,4 @@ deploy.conf
 deploy/footer.html
 
 # 注意：vendor/ 必须入库 —— 本项目没有构建步骤，
-# zxing-wasm 与字体都是随源码分发的依赖。
+# Esc UI、zxing-wasm 与字体都是随源码分发的依赖。
