@@ -39,15 +39,17 @@
     <rect x="5" y="16" width="3" height="3" rx="0.4"/>
     <path d="M14 14h3v3h-3zM19.5 14h1.5M14 19.5v1.5M19.5 19.5h1.5M21 17v1"/>
   </symbol>
+  <symbol id="scan-frame" viewBox="0 0 96 96">
+    <path d="M2 23V10a8 8 0 0 1 8-8h13M73 2h13a8 8 0 0 1 8 8v13M94 73v13a8 8 0 0 1-8 8H73M23 94H10a8 8 0 0 1-8-8V73" vector-effect="non-scaling-stroke"/>
+  </symbol>
 </svg>
 
-<header class="esc-navbar">
+<header class="esc-navbar" id="top">
   <div class="esc-navbar__inner">
     <a class="esc-nav__brand" href="./" aria-label="扫码工坊首页">
       <span class="esc-nav__logo"><svg class="esc-i" aria-hidden="true"><use href="#i-qr"></use></svg></span>
       扫码工坊
     </a>
-    <span class="esc-badge esc-badge--outline esc-badge--mono navbar-engine">ZXing-C++ WASM</span>
     <div class="esc-navbar__actions">
       <div class="esc-pop" data-esc-pop>
         <button class="esc-btn esc-btn--ghost esc-btn--icon" type="button" data-esc-pop-trigger aria-expanded="false" aria-controls="hue-pop" aria-label="主题色" data-tip="主题色" data-tip-pos="bottom">
@@ -81,7 +83,7 @@
           </div>
         </div>
       </div>
-      <button class="esc-btn esc-btn--ghost esc-btn--icon" type="button" data-esc-theme-cycle aria-label="亮 / 暗 / 自动" data-tip="亮 / 暗 / 自动" data-tip-pos="bottom">
+      <button class="esc-btn esc-btn--ghost esc-btn--icon" type="button" data-esc-theme-cycle aria-label="主题：跟随系统" data-tip="亮 / 暗 / 自动" data-tip-pos="bottom">
         <span data-icon-for="light"><svg class="esc-i" aria-hidden="true"><use href="#i-sun"></use></svg></span>
         <span data-icon-for="dark"><svg class="esc-i" aria-hidden="true"><use href="#i-moon"></use></svg></span>
         <span data-icon-for="auto"><svg class="esc-i" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
@@ -90,16 +92,28 @@
   </div>
 </header>
 
-<main class="esc-app__main" id="main" tabindex="-1">
-  <h1 class="esc-sr">扫码工坊 · 二维码与条码扫描</h1>
+<main class="esc-app__main esc-stack" id="main" tabindex="-1">
+  <header class="esc-page-head">
+    <div class="esc-page-head__main">
+      <h1 class="esc-page-head__title">二维码与条码扫描</h1>
+      <p class="esc-page-head__lede">用摄像头对准二维码或条码。画面只在本机解码，不会上传。</p>
+    </div>
+    <div class="esc-page-head__aside">
+      <div class="esc-page-head__kpi">
+        <div class="esc-stat esc-stat--inline"><span class="esc-stat__label">扫描帧数</span> <span class="esc-stat__value esc-mono" id="frames">0</span></div>
+        <span class="esc-page-head__sep" aria-hidden="true"></span>
+        <div class="esc-stat esc-stat--inline"><span class="esc-stat__label">命中次数</span> <span class="esc-stat__value esc-mono" id="hits">0</span></div>
+      </div>
+    </div>
+    <span id="stat" class="esc-sr">0 帧 / 0 次命中</span>
+  </header>
+
   <div class="esc-split">
-
-    <aside class="esc-stack">
-
-      <section class="esc-card">
+    <aside class="esc-stack" aria-label="扫描参数">
+      <section class="esc-card esc-card--accent">
         <div class="esc-card__head">
-          <div class="esc-card__title"><svg class="esc-i" aria-hidden="true"><use href="#i-target"></use></svg>摄像头</div>
-          <span class="esc-badge esc-badge--outline esc-badge--mono" id="cam-state">未启动</span>
+          <h2 class="esc-card__title"><svg class="esc-i" aria-hidden="true"><use href="#i-target"></use></svg>摄像头</h2>
+          <span class="esc-badge esc-badge--outline" id="cam-state">未启动</span>
         </div>
         <div class="esc-card__body">
           <div class="esc-field">
@@ -107,117 +121,97 @@
               <label class="esc-field__label" for="device">设备</label>
               <span class="esc-field__hint" id="device-hint">后置优先</span>
             </div>
-            <div class="esc-select"><select id="device"><option value="">正在检测摄像头…</option></select></div>
+            <div class="esc-select"><select id="device" aria-describedby="device-hint"><option value="">正在检测摄像头…</option></select></div>
           </div>
-          <div class="esc-field esc-field--row">
-            <div class="esc-field__text">
-              <label class="esc-field__label" for="torch">手电筒</label>
-              <span class="esc-field__hint">仅部分 Android Chrome</span>
-            </div>
-            <label class="esc-switch esc-switch--sm esc-field__control">
-              <input type="checkbox" id="torch" disabled aria-label="手电筒">
-              <span class="esc-switch__track"></span>
-            </label>
-          </div>
-          <div class="camera-note">
-            <svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-lock"></use></svg>
-            <span>画面在浏览器本地解码，不上传。</span>
-          </div>
+          <label class="esc-switch scan-option">
+            <span>手电筒<span class="esc-field__hint" id="torch-hint">启动后可检测设备支持情况</span></span>
+            <input type="checkbox" role="switch" id="torch" disabled aria-label="手电筒" aria-describedby="torch-hint">
+            <span class="esc-switch__track"></span>
+          </label>
         </div>
         <div class="esc-card__foot">
-          <button class="esc-btn esc-btn--primary esc-btn--wide" id="toggle" type="button" aria-pressed="false">
-            <svg class="esc-i esc-i--sm" id="toggle-icon" aria-hidden="true"><use href="#i-play"></use></svg>
-            <span id="toggle-label">开始扫描</span>
+          <button class="esc-btn esc-btn--primary esc-btn--wide esc-btn--lg" id="toggle" type="button" aria-pressed="false" aria-keyshortcuts="Control+Enter Meta+Enter">
+            <svg class="esc-i esc-i--sm" aria-hidden="true"><use id="toggle-icon" href="#i-play"></use></svg>
+            <span id="toggle-label">开始扫描</span> <kbd aria-hidden="true" id="shortcut">Ctrl ↵</kbd>
           </button>
         </div>
       </section>
 
-      <section class="esc-card">
-        <div class="esc-card__head">
-          <div class="esc-card__title"><svg class="esc-i" aria-hidden="true"><use href="#i-grid"></use></svg>码制</div>
-          <span class="esc-badge esc-badge--outline esc-badge--mono" id="filter-count">6 组</span>
-        </div>
+      <details class="esc-card settings" id="settings" open>
+        <summary class="esc-card__head">
+          <span class="esc-card__title"><svg class="esc-i" aria-hidden="true"><use href="#i-sliders"></use></svg>识别设置</span>
+          <svg class="esc-i esc-i--sm settings-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </summary>
         <div class="esc-card__body">
           <div class="esc-field">
             <div class="esc-field__top">
               <label class="esc-field__label" for="filter">识别范围</label>
-              <span class="esc-field__hint">可随时切换</span>
+              <span class="esc-field__hint esc-mono" id="filter-count"></span>
             </div>
-            <div class="esc-select"><select id="filter"></select></div>
+            <div class="esc-select"><select id="filter" aria-describedby="filter-desc"></select></div>
+            <p class="esc-field__hint" id="filter-desc"></p>
           </div>
-          <p class="card-note" id="filter-desc"></p>
-        </div>
-      </section>
-
-      <section class="esc-card">
-        <div class="esc-card__head">
-          <div class="esc-card__title"><svg class="esc-i" aria-hidden="true"><use href="#i-sliders"></use></svg>识别</div>
-        </div>
-        <div class="esc-card__body">
-          <label class="esc-switch option-switch">
-            <input type="checkbox" id="continuous" checked>
+          <div class="esc-divider"></div>
+          <label class="esc-switch scan-option">
+            <span>连续扫描<span class="esc-field__hint">关闭后，识别成功即停止</span></span>
+            <input type="checkbox" role="switch" id="continuous" checked>
             <span class="esc-switch__track"></span>
-            <span class="option-switch__text">
-              <span class="option-switch__title">连续扫描</span>
-              <span class="option-switch__desc">扫到后继续，适合批量录入</span>
-            </span>
           </label>
-          <label class="esc-switch option-switch">
-            <input type="checkbox" id="multi">
+          <label class="esc-switch scan-option">
+            <span>多码识别<span class="esc-field__hint">每帧最多识别 8 个码</span></span>
+            <input type="checkbox" role="switch" id="multi">
             <span class="esc-switch__track"></span>
-            <span class="option-switch__text">
-              <span class="option-switch__title">一次识别多个</span>
-              <span class="option-switch__desc">单帧最多 8 个码，更快找到唯一值</span>
-            </span>
           </label>
-          <label class="esc-switch option-switch">
-            <input type="checkbox" id="beep" checked>
+          <label class="esc-switch scan-option">
+            <span>提示音<span class="esc-field__hint">每次识别成功时响一声</span></span>
+            <input type="checkbox" role="switch" id="beep" checked>
             <span class="esc-switch__track"></span>
-            <span class="option-switch__text">
-              <span class="option-switch__title">命中提示音</span>
-              <span class="option-switch__desc">Web Audio 合成，不依赖音频文件</span>
-            </span>
           </label>
         </div>
-      </section>
-
+      </details>
     </aside>
 
-    <div class="esc-stack work-stack">
-
-      <section class="esc-pane esc-pane--fill scan-pane" aria-label="摄像头取景">
+    <div class="esc-stack">
+      <section class="esc-pane esc-pane--fill" aria-labelledby="preview-title">
         <div class="esc-pane__head">
-          <span class="esc-pane__title"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-eye"></use></svg>取景</span>
+          <h2 class="esc-pane__title" id="preview-title"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-eye"></use></svg>取景器</h2>
           <span class="esc-push"></span>
-          <span class="esc-badge esc-badge--outline esc-badge--mono" id="stat">0 帧 / 0 次命中</span>
+          <span class="esc-badge esc-badge--outline"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-lock"></use></svg>本地解码</span>
         </div>
-        <div class="esc-pane__body scan-pane__body">
-          <div class="viewfinder" id="viewfinder">
+        <div class="esc-pane__body">
+          <div class="esc-stage esc-stage--dots viewfinder" id="viewfinder">
             <video id="video" playsinline muted autoplay aria-label="摄像头画面"></video>
-            <div class="scan-hud" aria-hidden="true">
-              <span class="scan-live"><span class="esc-dot esc-dot--ok esc-dot--pulse"></span>LIVE</span>
-              <span class="scan-hud__meta">640 PX</span>
+            <span class="scan-live" aria-hidden="true"><span class="esc-dot esc-dot--ok"></span>LIVE</span>
+            <div class="reticle" aria-hidden="true">
+              <svg class="scan-frame"><use href="#scan-frame"></use></svg>
             </div>
-            <div class="reticle" aria-hidden="true"><i></i><b></b></div>
-            <div class="viewfinder-note" id="note" role="status" aria-live="polite">
-              <svg class="esc-i note-icon" id="note-icon" aria-hidden="true"><use href="#i-qr"></use></svg>
-              <strong class="note-title" data-note-title>准备扫描</strong>
-              <span class="note-text" data-note-text>点「开始扫描」并允许摄像头权限</span>
+            <div class="esc-empty esc-empty--plain scan-ready" id="note">
+              <span class="scan-mark" aria-hidden="true">
+                <svg class="scan-frame"><use href="#scan-frame"></use></svg>
+                <svg class="esc-i"><use href="#i-qr"></use></svg>
+              </span>
+              <strong class="esc-empty__title" data-note-title>准备扫描</strong>
+              <span class="esc-empty__desc" data-note-text>点击「开始扫描」，允许浏览器使用摄像头。</span>
+            </div>
+            <div class="esc-alert esc-alert--danger" id="scan-error" role="alert" hidden>
+              <svg class="esc-i esc-alert__icon" aria-hidden="true"><use href="#i-x-circle"></use></svg>
+              <div class="esc-alert__text">
+                <strong class="esc-alert__title"></strong>
+                <span class="esc-alert__body"></span>
+              </div>
             </div>
           </div>
         </div>
-        <div class="esc-pane__foot">
-          <span class="scan-foot-note"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-target"></use></svg>640 px 采样</span>
-          <span class="esc-mono">150 ms 节流</span>
+        <div class="esc-pane__foot esc-mono">
+          <span>采样宽度 ≤ 640 px</span>
+          <span>间隔 150 ms</span>
+          <span class="dedup-hint">去重 2.50 s</span>
         </div>
       </section>
 
-      <section class="esc-card result-card">
+      <section class="esc-card result-card" aria-labelledby="result-title">
         <div class="esc-card__head">
-          <div class="esc-card__title">
-            <svg class="esc-i" aria-hidden="true"><use href="#i-qr"></use></svg>识别结果
-            <span class="esc-badge esc-badge--outline esc-badge--mono" id="result-meta"></span>
-          </div>
+          <h2 class="esc-card__title" id="result-title"><svg class="esc-i" aria-hidden="true"><use href="#i-terminal"></use></svg>识别结果 <span class="esc-badge esc-badge--outline esc-badge--mono" id="result-meta"></span></h2>
           <button class="esc-copy" id="copy" type="button" disabled>
             <span class="esc-copy__icon esc-copy__copy"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-copy"></use></svg></span>
             <span class="esc-copy__icon esc-copy__ok"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-check"></use></svg></span>
@@ -225,55 +219,52 @@
           </button>
         </div>
         <div class="esc-card__body">
-          <div class="esc-readout esc-readout--accent result-readout">
-            <span class="esc-readout__label">内容</span>
+          <div class="esc-readout esc-readout--lg esc-readout--accent result-readout">
+            <span class="esc-readout__label">输出内容</span>
             <span class="esc-readout__value is-empty" id="result" aria-live="polite">尚未扫到内容</span>
           </div>
           <div class="esc-grid esc-grid--3 result-stats">
             <div class="esc-stat"><span class="esc-stat__label">码制</span><span class="esc-stat__value" id="result-format">—</span></div>
             <div class="esc-stat"><span class="esc-stat__label">归类</span><span class="esc-stat__value" id="result-symbology">—</span></div>
-            <div class="esc-stat"><span class="esc-stat__label">历史</span><span class="esc-stat__value" id="history-count">0</span></div>
+            <div class="esc-stat"><span class="esc-stat__label">历史记录</span><span class="esc-stat__value" id="history-count">0</span></div>
           </div>
           <div class="result-tags" id="result-tags"></div>
           <div class="esc-divider"></div>
           <div class="history-head">
-            <span class="esc-caps">扫描历史</span>
+            <span class="esc-eyebrow">最近扫描</span>
             <span class="esc-push"></span>
             <span class="esc-field__hint esc-mono">最多 50 条</span>
           </div>
-          <div class="history" id="history"></div>
-          <div class="history-empty" id="history-empty">
-            <svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-clock"></use></svg>
-            <span>扫到的内容会按时间倒序排列在这里，点击可回看。</span>
+          <div class="history esc-list esc-list--card" id="history" hidden></div>
+          <div class="esc-empty esc-empty--plain history-empty" id="history-empty">
+            <span class="esc-empty__icon"><svg class="esc-i esc-i--lg" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+            <strong class="esc-empty__title">还没有扫描记录</strong>
+            <span class="esc-empty__desc">扫描成功后，结果会按时间倒序出现在这里。</span>
           </div>
         </div>
         <div class="esc-card__foot result-foot">
-          <span class="esc-field__hint esc-mono">去重 2.5 s</span>
+          <span class="esc-field__hint">选中一条历史记录可回看</span>
           <span class="esc-push"></span>
-          <button class="esc-btn esc-btn--sm esc-btn--outline" id="open" type="button" disabled>
-            <svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-external"></use></svg>打开链接
-          </button>
-          <button class="esc-btn esc-btn--sm esc-btn--ghost" id="clear" type="button">
-            <svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-trash"></use></svg>清空历史
-          </button>
+          <button class="esc-btn esc-btn--sm esc-btn--outline" id="open" type="button" disabled><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-external"></use></svg>打开链接</button>
+          <button class="esc-btn esc-btn--sm esc-btn--ghost" id="clear" type="button"><svg class="esc-i esc-i--sm" aria-hidden="true"><use href="#i-trash"></use></svg>清空历史</button>
         </div>
       </section>
-
     </div>
   </div>
 </main>
 
 <footer class="esc-statusbar">
   <span class="esc-statusbar__item" role="status" aria-live="polite"><span class="esc-dot" id="status-dot"></span><span id="status-text">未启动</span></span>
-  <span class="esc-statusbar__item">ZXing-C++ WASM</span>
-  <span class="esc-statusbar__item statusbar-optional esc-statusbar__item--push">本地解码</span>
+  <span class="esc-statusbar__item esc-statusbar__item--push">ZXing-C++ WASM</span>
+  <span class="esc-statusbar__item statusbar-optional">本地处理 · 不上传</span>
 </footer>
 
 <footer class="esc-footer">
   <div class="esc-footer__inner">
-    <span>扫码工坊 · 画面在浏览器本地解码，不上传、无后端</span>
-    <span class="esc-mono esc-t-2xs">Esc UI v1.0 · MIT<!--ICP--></span>
+    <span class="esc-footer__meta"><strong>扫码工坊</strong><span class="esc-footer__sep">·</span><span>纯前端二维码 / 条码扫描器</span></span>
+    <nav class="esc-footer__links" aria-label="相关链接"><a class="esc-footer__link" href="https://github.com/Escape2snap/e5c4p3Template" target="_blank" rel="noreferrer">Esc UI</a><a class="esc-footer__link" href="#top">回到顶部</a></nav>
   </div>
+  <div class="esc-footer__legal"><span>画面在浏览器本地解码，不上传、无后端</span><span class="esc-mono esc-t-2xs">Esc UI v1.0 · MIT<!--ICP--></span></div>
 </footer>
 
 <script src="vendor/esc/icons.js"></script>

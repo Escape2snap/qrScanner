@@ -317,6 +317,15 @@ function toggleScan() {
 /* ================= 交互绑定 ================= */
 el.toggle.addEventListener("click", toggleScan);
 
+/* Match the Esc UI starter pattern: the primary action is reachable from the
+   keyboard without adding a second visible control. */
+document.addEventListener("keydown", function (event) {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    if (!el.toggle.disabled) el.toggle.click();
+  }
+});
+
 el.device.addEventListener("change", function () {
   if (scanning) startScan();
 });

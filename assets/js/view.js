@@ -71,7 +71,17 @@ export function createView(el) {
       if (el.statusText) el.statusText.textContent = text;
     },
 
-    stat: function (text) { el.stat.textContent = text; },
+    stat: function (text) {
+      /* Keep the legacy test hook while feeding the new KPI strip. */
+      el.stat.textContent = text;
+      var match = String(text).match(/([\d,]+)\s*帧\s*\/\s*([\d,]+)\s*次命中/);
+      if (match) {
+        var frames = document.getElementById("frames");
+        var hits = document.getElementById("hits");
+        if (frames) frames.textContent = match[1];
+        if (hits) hits.textContent = match[2];
+      }
+    },
     resultMeta: function (text) { el.resultMeta.textContent = text; },
 
     clearResult: function () {

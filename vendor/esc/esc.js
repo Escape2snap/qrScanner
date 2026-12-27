@@ -46,12 +46,11 @@ export function cycleTheme() {
 /* -- hue ----------------------------------------------------------------- */
 export function getHue() {
   const inline = root.style.getPropertyValue("--esc-hue").trim();
-  if (inline) return Number.parseInt(inline, 10) || DEFAULT_HUE;
-  const computed = getComputedStyle(root).getPropertyValue("--esc-hue").trim();
-  return Number.parseInt(computed, 10) || DEFAULT_HUE;
+  const hue = Number.parseInt(inline || getComputedStyle(root).getPropertyValue("--esc-hue"), 10);
+  return Number.isFinite(hue) ? hue : DEFAULT_HUE;
 }
 export function setHue(v, { persist = true } = {}) {
-  const h = ((Math.round(Number(v)) % 360) + 360) % 360;
+  const h = Math.min(360, Math.max(0, Math.round(Number(v))));
   root.style.setProperty("--esc-hue", String(h));
   if (persist) write(KEY.hue, String(h));
   syncHueUI();
@@ -137,7 +136,19 @@ function closePop(pop) {
   if (!panel) return;
   panel.classList.remove("is-open");
   panel.removeAttribute("data-open");
+  panel.style.removeProperty("translate");
   trigger?.setAttribute("aria-expanded", "false");
+}
+function placePop(pop) {
+  const panel = pop.querySelector(".esc-pop__panel");
+  if (!panel) return;
+  panel.style.removeProperty("translate");
+  const pagePad = Number.parseFloat(getComputedStyle(root).getPropertyValue("--esc-page-pad")) || 16;
+  const rect = panel.getBoundingClientRect();
+  let shift = 0;
+  if (rect.left < pagePad) shift = pagePad - rect.left;
+  if (rect.right + shift > innerWidth - pagePad) shift += innerWidth - pagePad - (rect.right + shift);
+  if (shift) panel.style.translate = String(shift) + "px 0";
 }
 function closeAllPops(except) {
   document.querySelectorAll("[data-esc-pop]").forEach((p) => { if (p !== except) closePop(p); });
@@ -151,6 +162,7 @@ function togglePop(pop) {
   panel.classList.toggle("is-open", open);
   if (open) panel.setAttribute("data-open", ""); else panel.removeAttribute("data-open");
   trigger?.setAttribute("aria-expanded", String(open));
+  if (open) placePop(pop);
 }
 
 /* -- dialogs ------------------------------------------------------------- */
@@ -163,7 +175,8 @@ export function openDialog(target) {
   focusable?.focus({ preventScroll: true });
   return dlg;
 }
-export function closeDialog(target) {
+export function closeDialog(target = document.activeElement?.closest("dialog[open]")
+  ?? Array.from(document.querySelectorAll("dialog[open]")).at(-1)) {
   const dlg = typeof target === "string" ? document.querySelector(target) : target;
   if (!dlg) return;
   if (typeof dlg.close === "function") dlg.close();
@@ -172,6 +185,9 @@ export function closeDialog(target) {
 
 /* -- toast --------------------------------------------------------------- */
 const TOAST_ICON = { ok: "check-circle", warn: "alert", danger: "x-circle", info: "info", accent: "info" };
+/* 时长五档：成功最短（不需要读），致命错误最长（需要读完） */
+const TOAST_TTL = { ok: 1800, info: 4200, accent: 4200, warn: 5000, danger: 6500 };
+const TOAST_MAX = 3;
 function toastStack() {
   let el = document.querySelector(".esc-toasts");
   if (!el) {
@@ -184,30 +200,120 @@ function toastStack() {
   }
   return el;
 }
+function dismissToast(el) {
+  if (!el.isConnected || el.classList.contains("is-leaving")) return;
+  window.clearTimeout(el._escToastTimer);
+  el.classList.add("is-leaving");
+  el.addEventListener("animationend", () => el.remove(), { once: true });
+  window.setTimeout(() => el.remove(), 600);
+}
+function armToast(el) {
+  const ttl = Number(el.dataset.escToastTtl || 0);
+  window.clearTimeout(el._escToastTimer);
+  if (ttl > 0) el._escToastTimer = window.setTimeout(() => dismissToast(el), ttl);
+}
+function restartToastBar(el) {
+  const bar = el.querySelector(".esc-toast__bar");
+  if (!bar) return;
+  bar.style.animation = "none";
+  void bar.offsetWidth;
+  bar.style.animation = "";
+}
 export function toast(options = {}) {
   const opts = typeof options === "string" ? { title: options } : options;
-  const { title = "", body = "", kind = "accent", timeout = 4200 } = opts;
+  const { title = "", body = "", kind = "accent", key, action } = opts;
+  const ttl = opts.timeout ?? TOAST_TTL[kind] ?? 4200;
+  const stack = toastStack();
+
+  /* 同一条通知重复触发时合并成 ×N，而不是刷屏 */
+  const dedupe = key ?? `${kind}|${title}|${body}`;
+  const existing = [...stack.children].find(
+    (el) => el.dataset.escToastKey === dedupe && !el.classList.contains("is-leaving"),
+  );
+  if (existing) {
+    const n = Number(existing.dataset.escToastCount || "1") + 1;
+    existing.dataset.escToastCount = String(n);
+    let counter = existing.querySelector(".esc-toast__count");
+    if (!counter) {
+      counter = document.createElement("span");
+      counter.className = "esc-toast__count";
+      existing.querySelector(".esc-toast__title")?.append(counter);
+    }
+    counter.textContent = `×${n}`;
+    restartToastBar(existing);
+    armToast(existing);
+    existing.classList.remove("is-updated");
+    void existing.offsetWidth;
+    existing.classList.add("is-updated");
+    return existing;
+  }
+
+  /* 最多 3 条，超出先淘汰最旧的一条 */
+  const live = [...stack.children].filter((el) => !el.classList.contains("is-leaving"));
+  if (live.length >= TOAST_MAX) dismissToast(live[0]);
+
   const el = document.createElement("div");
   el.className = `esc-toast${kind && kind !== "accent" ? ` esc-toast--${kind}` : ""}`;
-  el.setAttribute("role", "status");
+  el.dataset.escToastKey = dedupe;
+  el.dataset.escToastTtl = String(ttl);
+  el.setAttribute("role", kind === "danger" ? "alert" : "status");
+  if (ttl > 0) el.style.setProperty("--esc-toast-ttl", `${ttl}ms`);
   el.innerHTML = `<span class="esc-toast__icon"><svg class="esc-i"><use href="#i-${TOAST_ICON[kind] || "info"}"></use></svg></span>`
     + `<span class="esc-toast__text">${title ? `<span class="esc-toast__title">${title}</span>` : ""}${body ? `<span class="esc-toast__body">${body}</span>` : ""}</span>`
-    + `<button class="esc-toast__close" type="button" aria-label="关闭"><svg class="esc-i esc-i--sm"><use href="#i-x"></use></svg></button>`;
-  const stack = toastStack();
+    + `<button class="esc-toast__close" type="button" aria-label="关闭"><svg class="esc-i esc-i--sm"><use href="#i-x"></use></svg></button>`
+    + (action ? `<button class="esc-toast__action" type="button"></button>` : "")
+    + (ttl > 0 ? `<span class="esc-toast__bar" aria-hidden="true"></span>` : "");
+  if (action) {
+    const btn = el.querySelector(".esc-toast__action");
+    btn.textContent = action.label || "查看";
+    btn.addEventListener("click", () => {
+      action.onClick?.();
+      dismissToast(el);
+    });
+  }
   stack.append(el);
-  let timer = 0;
-  const dismiss = () => {
-    if (!el.isConnected || el.classList.contains("is-leaving")) return;
-    el.classList.add("is-leaving");
-    el.addEventListener("animationend", () => el.remove(), { once: true });
-    window.setTimeout(() => el.remove(), 600);
-  };
-  const arm = () => { if (timeout > 0) timer = window.setTimeout(dismiss, timeout); };
-  el.querySelector(".esc-toast__close")?.addEventListener("click", dismiss);
-  el.addEventListener("mouseenter", () => window.clearTimeout(timer));
-  el.addEventListener("mouseleave", arm);
-  arm();
+  el.querySelector(".esc-toast__close")?.addEventListener("click", () => dismissToast(el));
+  el.addEventListener("mouseenter", () => window.clearTimeout(el._escToastTimer));
+  el.addEventListener("mouseleave", () => armToast(el));
+  armToast(el);
   return el;
+}
+
+/* -- notification center ------------------------------------------------- */
+function syncNotifyBadge() {
+  const list = document.querySelector("[data-esc-notify-list]");
+  const badge = document.querySelector("[data-esc-notify-badge]");
+  if (!list) return;
+  const unread = list.querySelectorAll(".esc-notify__item.is-unread").length;
+  if (badge) {
+    badge.textContent = unread > 9 ? "9+" : String(unread);
+    badge.hidden = unread === 0;
+  }
+  document.querySelectorAll("[data-esc-notify-empty]").forEach((el) => {
+    el.hidden = list.children.length > 0;
+  });
+}
+/* 持久通知：进通知中心；没有通知中心时退化为 toast */
+export function notify(options = {}) {
+  const opts = typeof options === "string" ? { title: options } : options;
+  const { title = "", body = "", kind = "info", time } = opts;
+  const list = document.querySelector("[data-esc-notify-list]");
+  if (!list) return toast({ title, body, kind });
+  const li = document.createElement("li");
+  li.className = "esc-notify__item is-unread";
+  li.tabIndex = 0;
+  li.innerHTML = `<span class="esc-notify__dot"></span>`
+    + `<span class="esc-notify__text"><span class="esc-notify__title"></span>${body ? '<span class="esc-notify__body"></span>' : ""}</span>`
+    + `<span class="esc-notify__time"></span>`;
+  li.querySelector(".esc-notify__title").textContent = title;
+  if (body) li.querySelector(".esc-notify__body").textContent = body;
+  li.querySelector(".esc-notify__time").textContent = time
+    || new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  list.prepend(li);
+  while (list.children.length > 20) list.lastElementChild.remove();
+  syncNotifyBadge();
+  emit("esc:notify", { el: li, title, body, kind });
+  return li;
 }
 
 /* -- clipboard ----------------------------------------------------------- */
@@ -289,12 +395,16 @@ document.addEventListener("click", (event) => {
   const hueReset = t.closest("[data-esc-hue-reset]");
   if (hueReset) { resetHue(); return; }
 
-  const copyBtn = t.closest("[data-esc-copy]");
+  const copyBtn = t.closest("[data-esc-copy], [data-esc-copy-text]");
   if (copyBtn) {
     event.preventDefault();
     const sel = copyBtn.dataset.escCopy;
     const src = sel && sel !== "self" ? document.querySelector(sel) : null;
-    const text = src ? (src.value ?? src.textContent ?? "") : (copyBtn.dataset.escCopyText || "");
+    const text = src ? (src.value ?? src.textContent) : copyBtn.dataset.escCopyText;
+    if (text == null) {
+      toast({ title: "复制失败", body: "没有找到要复制的内容。", kind: "danger" });
+      return;
+    }
     copy(text).then((ok) => {
       if (!ok) { toast({ title: "复制失败", body: "浏览器拒绝了剪贴板访问。", kind: "danger" }); return; }
       copyBtn.classList.add("is-done");
@@ -309,6 +419,19 @@ document.addEventListener("click", (event) => {
     const targetSel = dismissBtn.dataset.escDismiss;
     const target = targetSel ? document.querySelector(targetSel) : dismissBtn.closest(".esc-alert, .esc-toast, [data-dismissible]");
     target?.remove();
+    return;
+  }
+
+  const readAll = t.closest("[data-esc-notify-read-all]");
+  if (readAll) {
+    document.querySelectorAll(".esc-notify__item.is-unread").forEach((el) => el.classList.remove("is-unread"));
+    syncNotifyBadge();
+    return;
+  }
+  const notifyItem = t.closest(".esc-notify__item");
+  if (notifyItem) {
+    notifyItem.classList.remove("is-unread");
+    syncNotifyBadge();
     return;
   }
 
@@ -362,12 +485,23 @@ document.addEventListener("change", (event) => {
   const el = event.target;
   if (!(el instanceof HTMLInputElement)) return;
   if (el.type === "range" && el.hasAttribute("data-esc-hue-input")) setHue(el.value);
+  if (el.type === "file") {
+    const zone = el.closest("[data-esc-drop]");
+    if (zone) emitFiles(zone, [...el.files]);
+  }
 });
 
 document.addEventListener("keydown", (event) => {
   const t = event.target;
   if (!(t instanceof Element)) return;
   if (event.key === "Escape") closeAllPops();
+  const notifyItem = t.closest(".esc-notify__item");
+  if (notifyItem && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    notifyItem.classList.remove("is-unread");
+    syncNotifyBadge();
+    return;
+  }
   const tab = t.closest("[role=tab]");
   if (!tab) return;
   const group = tabsGroup(tab);
@@ -406,12 +540,14 @@ document.addEventListener("drop", (event) => {
   if (!zone) return;
   event.preventDefault();
   zone.classList.remove("is-over");
-  const files = [...(event.dataTransfer?.files || [])];
+  emitFiles(zone, [...(event.dataTransfer?.files || [])]);
+});
+function emitFiles(zone, files) {
   if (!files.length) return;
   const name = zone.querySelector("[data-esc-drop-name]");
   if (name) name.textContent = files.map((f) => f.name).join("、");
   zone.dispatchEvent(new CustomEvent("esc:files", { detail: { files }, bubbles: true }));
-});
+}
 
 /* dialog: click outside closes ------------------------------------------ */
 document.addEventListener("click", (event) => {
@@ -433,6 +569,7 @@ function paintAllRanges(scope = document) {
 export function init(scope = document) {
   syncThemeUI();
   syncHueUI();
+  syncNotifyBadge();
   paintAllRanges(scope);
   scope.querySelectorAll("[data-esc-rise-group]").forEach((group) => {
     [...group.children].forEach((child, i) => {
@@ -451,12 +588,14 @@ export function init(scope = document) {
 
 /* restore --------------------------------------------------------------- */
 function restore() {
-  const storedTheme = read(KEY.theme);
-  if (storedTheme && THEMES.includes(storedTheme)) root.dataset.theme = storedTheme;
-  const storedHue = read(KEY.hue);
-  if (storedHue) root.style.setProperty("--esc-hue", storedHue);
-  const storedDensity = read(KEY.density);
-  if (storedDensity) root.dataset.density = storedDensity;
+  // Match boot.js even when this module is loaded on its own. Never persist URL overrides.
+  const q = new URLSearchParams(location.search);
+  const theme = q.get("theme") || read(KEY.theme);
+  const hue = Number.parseInt(q.get("hue") || read(KEY.hue), 10);
+  const density = q.get("density") || read(KEY.density);
+  if (THEMES.includes(theme)) root.dataset.theme = theme;
+  if (Number.isFinite(hue)) root.style.setProperty("--esc-hue", String(hue));
+  if (density) root.dataset.density = density;
 }
 
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -482,7 +621,7 @@ export const Esc = {
   getTheme, setTheme, toggleTheme, cycleTheme, resolvedTheme,
   getHue, setHue, resetHue,
   getDensity, setDensity,
-  toast, copy, openDialog, closeDialog, init,
+  toast, notify, copy, openDialog, closeDialog, init,
   version: "1.0.0",
 };
 
